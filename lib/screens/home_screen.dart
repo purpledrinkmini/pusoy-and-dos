@@ -6,6 +6,7 @@ import '../widgets/playing_card_widget.dart';
 import '../widgets/rules_modal.dart';
 import 'pusoy_dos_rules_screen.dart';
 import 'pusoy_dos_screen.dart';
+import 'pusoy_rules_screen.dart';
 import 'pusoy_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _playerCount = 4;
   bool _fourColorDeck = true;
   PusoyDosRules _pusoyDosRules = const PusoyDosRules();
+  PusoyRules _pusoyRules = const PusoyRules();
   int _pusoyTotalRounds = 3; // 0 = Endless
 
   final List<TextEditingController> _nameControllers = [
@@ -78,6 +80,20 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _openPusoyRulesPage() async {
+    HapticFeedback.selectionClick();
+    final updated = await Navigator.of(context).push<PusoyRules>(
+      MaterialPageRoute(
+        builder: (_) => PusoyRulesScreen(
+          initialRules: _pusoyRules,
+        ),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _pusoyRules = updated);
+    }
+  }
+
   void _startMatch() {
     HapticFeedback.mediumImpact();
     final config = GameConfig(
@@ -86,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
       players: _buildPlayers(),
       fourColorDeck: _fourColorDeck,
       pusoyDosRules: _pusoyDosRules,
+      pusoyRules: _pusoyRules,
       pusoyTotalRounds: _pusoyTotalRounds,
     );
 
@@ -369,13 +386,81 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   )
-                else
+                else ...[
+                  InkWell(
+                    onTap: _openPusoyRulesPage,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _pusoyRules.allBonusesEnabled
+                              ? AppColors.cyan
+                              : AppColors.gold,
+                          width: 1.6,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.cyan.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.tune_rounded,
+                              color: AppColors.cyan,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'PUSOY RULES',
+                                  style: TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _pusoyRules.shortSummary,
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.cyan,
+                            size: 24,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.cyan, width: 1.6),
+                      border: Border.all(color: AppColors.borderBright, width: 1.5),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,6 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                ],
 
                 const SizedBox(height: 20),
 

@@ -7,7 +7,7 @@ import '../models/game_config.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pass_device_overlay.dart';
 import '../widgets/playing_card_widget.dart';
-import '../widgets/rules_modal.dart';
+import 'pusoy_rules_screen.dart';
 
 enum _PusoyRowTarget { front, middle, back }
 
@@ -22,6 +22,7 @@ class PusoyScreen extends StatefulWidget {
 
 class _PusoyScreenState extends State<PusoyScreen> {
   late bool _fourColor;
+  late PusoyRules _rules;
   int _roundNumber = 1;
   late List<int> _cumulativeScores;
 
@@ -48,8 +49,37 @@ class _PusoyScreenState extends State<PusoyScreen> {
   void initState() {
     super.initState();
     _fourColor = widget.config.fourColorDeck;
+    _rules = widget.config.pusoyRules;
     _cumulativeScores = List<int>.filled(widget.config.players.length, 0);
     _startNewRound();
+  }
+
+  Future<void> _openRulesPage() async {
+    HapticFeedback.selectionClick();
+    final updated = await Navigator.of(context).push<PusoyRules>(
+      MaterialPageRoute(
+        builder: (_) => PusoyRulesScreen(
+          initialRules: _rules,
+          isInActiveMatch: true,
+        ),
+      ),
+    );
+    if (updated != null && updated != _rules && mounted) {
+      setState(() {
+        _rules = updated;
+        for (var i = 0; i < widget.config.players.length; i++) {
+          if (widget.config.players[i].isCpu) {
+            _submissions[i] = PusoyAI.arrangeBest(_dealtHands[i], rules: _rules);
+          }
+        }
+        if (_humanQueue.isNotEmpty && _humanQueuePos < _humanQueue.length) {
+          final activeIdx = _humanQueue[_humanQueuePos];
+          _detectedNatural = _rules.enableNaturals
+              ? PusoyEvaluator.detectNatural(_dealtHands[activeIdx])
+              : null;
+        }
+      });
+    }
   }
 
   void _startNewRound() {
@@ -69,7 +99,7 @@ class _PusoyScreenState extends State<PusoyScreen> {
     _humanQueue = [];
     for (var i = 0; i < count; i++) {
       if (widget.config.players[i].isCpu) {
-        _submissions[i] = PusoyAI.arrangeBest(_dealtHands[i]);
+        _submissions[i] = PusoyAI.arrangeBest(_dealtHands[i], rules: _rules);
       } else {
         _humanQueue.add(i);
       }
@@ -96,7 +126,8 @@ class _PusoyScreenState extends State<PusoyScreen> {
       ..clear()
       ..addAll(cards);
     _activeTarget = _PusoyRowTarget.back;
-    _detectedNatural = PusoyEvaluator.detectNatural(cards);
+    _detectedNatural =
+        _rules.enableNaturals ? PusoyEvaluator.detectNatural(cards) : null;
   }
 
   PusoyArrangement get _currentArrangement => PusoyArrangement(
@@ -171,7 +202,7 @@ class _PusoyScreenState extends State<PusoyScreen> {
   void _autoArrange() {
     HapticFeedback.mediumImpact();
     final pIdx = _humanQueue[_humanQueuePos];
-    final best = PusoyAI.arrangeBest(_dealtHands[pIdx]);
+    final best = PusoyAI.arrangeBest(_dealtHands[pIdx], rules: _rules);
     setState(() {
       _tray.clear();
       _front
@@ -210,7 +241,7 @@ class _PusoyScreenState extends State<PusoyScreen> {
     final pIdx = _humanQueue[_humanQueuePos];
 
     PusoyArrangement arr;
-    if (natural != null) {
+    if (natural != null && _rules.enableNaturals) {
       final sorted = List<PlayingCard>.from(_dealtHands[pIdx])
         ..sort((a, b) => a.pusoyPower.compareTo(b.pusoyPower));
       arr = PusoyArrangement(
@@ -224,6 +255,9 @@ class _PusoyScreenState extends State<PusoyScreen> {
       if (!arr.isComplete) return;
 
       if (arr.isFoul) {
+        final foulText = _rules.enableScoopBonus
+            ? 'Your rows violate Back ≥ Middle ≥ Front. Submitting a foul loses all 3 rows + Scoop (-6 pts) to valid opponents. Submit anyway?'
+            : 'Your rows violate Back ≥ Middle ≥ Front. Submitting a foul loses all 3 rows (-3 pts) to valid opponents. Submit anyway?';
         final proceed = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -239,9 +273,9 @@ class _PusoyScreenState extends State<PusoyScreen> {
                 fontWeight: FontWeight.w900,
               ),
             ),
-            content: const Text(
-              'Your rows violate Back ≥ Middle ≥ Front. Submitting a foul loses all 3 rows + Scoop (-6 pts) to valid opponents. Submit anyway?',
-              style: TextStyle(color: AppColors.textPrimary),
+            content: Text(
+              foulText,
+              style: const TextStyle(color: AppColors.textPrimary),
             ),
             actions: [
               TextButton(
@@ -296,7 +330,7 @@ class _PusoyScreenState extends State<PusoyScreen> {
       ));
     }
 
-    final results = PusoyScorer.scoreRound(subs);
+    final results = PusoyScorer.scoreRound(subs, rules: _rules);
     for (final r in results) {
       _cumulativeScores[r.submission.playerId] += r.totalPoints;
     }
@@ -459,9 +493,10 @@ class _PusoyScreenState extends State<PusoyScreen> {
             ),
           ),
           IconButton(
-            onPressed: () => showRulesModal(context, fourColor: _fourColor),
-            icon: const Icon(Icons.help_outline_rounded, color: AppColors.gold),
+            onPressed: _openRulesPage,
+            icon: const Icon(Icons.tune_rounded, color: AppColors.gold),
             visualDensity: VisualDensity.compact,
+            tooltip: 'Pusoy Rules',
           ),
         ],
       ),
@@ -723,8 +758,8 @@ class _PusoyScreenState extends State<PusoyScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              arr.royaltyBonus > 0
-                  ? 'VALID ARRANGEMENT! (+${arr.royaltyBonus} Royalty Bonus)'
+              arr.royaltyBonusFor(_rules) > 0
+                  ? 'VALID ARRANGEMENT! (+${arr.royaltyBonusFor(_rules)} Royalty Bonus)'
                   : 'VALID ARRANGEMENT! Ready to Lock In.',
               style: const TextStyle(
                 color: AppColors.green,

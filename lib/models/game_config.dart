@@ -129,6 +129,65 @@ class PusoyDosRules {
       );
 }
 
+/// Configurable rule toggles for Pusoy (13-Card Chinese Poker).
+class PusoyRules {
+  const PusoyRules({
+    this.enableScoopBonus = true,
+    this.enableNaturals = true,
+    this.enableRoyalties = true,
+  });
+
+  /// +3 bonus for winning all 3 rows vs an opponent (and -3 extra on Foul).
+  final bool enableScoopBonus;
+
+  /// Special 13-card Naturals (Dragon +13, Six Pairs +3, Three Flushes +3).
+  final bool enableNaturals;
+
+  /// Special row hand bonuses (Front Trips, Mid Full House/Quads/SF, Back Quads/SF).
+  final bool enableRoyalties;
+
+  bool get anyBonusEnabled =>
+      enableScoopBonus || enableNaturals || enableRoyalties;
+
+  bool get allBonusesEnabled =>
+      enableScoopBonus && enableNaturals && enableRoyalties;
+
+  String get shortSummary {
+    if (!anyBonusEnabled) return 'Bonuses: OFF (Pure 1 pt/row)';
+    if (allBonusesEnabled) return 'Bonuses: ON (Scoops • Naturals • Royalties)';
+    final active = <String>[
+      if (enableScoopBonus) 'Scoops',
+      if (enableNaturals) 'Naturals',
+      if (enableRoyalties) 'Royalties',
+    ];
+    return 'Bonuses: ${active.join(' • ')}';
+  }
+
+  PusoyRules copyWith({
+    bool? enableScoopBonus,
+    bool? enableNaturals,
+    bool? enableRoyalties,
+  }) {
+    return PusoyRules(
+      enableScoopBonus: enableScoopBonus ?? this.enableScoopBonus,
+      enableNaturals: enableNaturals ?? this.enableNaturals,
+      enableRoyalties: enableRoyalties ?? this.enableRoyalties,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PusoyRules &&
+          enableScoopBonus == other.enableScoopBonus &&
+          enableNaturals == other.enableNaturals &&
+          enableRoyalties == other.enableRoyalties;
+
+  @override
+  int get hashCode =>
+      Object.hash(enableScoopBonus, enableNaturals, enableRoyalties);
+}
+
 class PlayerConfig {
   const PlayerConfig({
     required this.id,
@@ -154,6 +213,7 @@ class GameConfig {
     required this.players,
     this.fourColorDeck = true,
     this.pusoyDosRules = const PusoyDosRules(),
+    this.pusoyRules = const PusoyRules(),
     this.pusoyTotalRounds = 3,
   });
 
@@ -162,6 +222,7 @@ class GameConfig {
   final List<PlayerConfig> players;
   final bool fourColorDeck;
   final PusoyDosRules pusoyDosRules;
+  final PusoyRules pusoyRules;
 
   /// Number of Pusoy rounds per match before restarting scores (0 = Endless).
   final int pusoyTotalRounds;

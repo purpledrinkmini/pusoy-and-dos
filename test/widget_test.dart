@@ -717,5 +717,134 @@ void main() {
       ], rules: rev)!;
       expect(flushD.beats(flushS), isTrue);
     });
+
+    test('Pusoy Extra Scoring Bonuses OFF gives pure 1-pt-per-row scoring (no Scoops, Naturals, or Royalties)', () {
+      const noBonuses = PusoyRules(
+        enableScoopBonus: false,
+        enableNaturals: false,
+        enableRoyalties: false,
+      );
+
+      final strongWithQuads = PusoyArrangement(
+        front: [
+          c(Rank.ace, Suit.spades),
+          c(Rank.ace, Suit.hearts),
+          c(Rank.king, Suit.clubs),
+        ],
+        middle: [
+          c(Rank.ten, Suit.spades),
+          c(Rank.jack, Suit.spades),
+          c(Rank.queen, Suit.spades),
+          c(Rank.king, Suit.spades),
+          c(Rank.two, Suit.spades),
+        ],
+        back: [
+          c(Rank.nine, Suit.spades),
+          c(Rank.nine, Suit.hearts),
+          c(Rank.nine, Suit.clubs),
+          c(Rank.nine, Suit.diamonds),
+          c(Rank.three, Suit.hearts),
+        ],
+      );
+      final weak = PusoyArrangement(
+        front: [
+          c(Rank.two, Suit.diamonds),
+          c(Rank.four, Suit.clubs),
+          c(Rank.seven, Suit.hearts),
+        ],
+        middle: [
+          c(Rank.three, Suit.spades),
+          c(Rank.three, Suit.diamonds),
+          c(Rank.six, Suit.clubs),
+          c(Rank.eight, Suit.hearts),
+          c(Rank.jack, Suit.diamonds),
+        ],
+        back: [
+          c(Rank.five, Suit.spades),
+          c(Rank.five, Suit.hearts),
+          c(Rank.ten, Suit.clubs),
+          c(Rank.ten, Suit.diamonds),
+          c(Rank.queen, Suit.clubs),
+        ],
+      );
+
+      final results = PusoyScorer.scoreRound(
+        [
+          PusoyPlayerSubmission(
+            playerId: 0,
+            playerName: 'P1',
+            arrangement: strongWithQuads,
+          ),
+          PusoyPlayerSubmission(
+            playerId: 1,
+            playerName: 'P2',
+            arrangement: weak,
+          ),
+        ],
+        rules: noBonuses,
+      );
+
+      // Wins all 3 rows = +3 only (no +3 Scoop, no +4 Back Quads Royalty)
+      expect(results[0].totalPoints, 3);
+      expect(results[1].totalPoints, -3);
+
+      // Foul penalty without scoop bonus or royalties is -3 (not -6)
+      final fouled = PusoyArrangement(
+        front: weak.front,
+        middle: weak.back,
+        back: weak.middle,
+      );
+      final foulResults = PusoyScorer.scoreRound(
+        [
+          PusoyPlayerSubmission(
+            playerId: 0,
+            playerName: 'P1',
+            arrangement: strongWithQuads,
+          ),
+          PusoyPlayerSubmission(
+            playerId: 1,
+            playerName: 'P2',
+            arrangement: fouled,
+          ),
+        ],
+        rules: noBonuses,
+      );
+      expect(foulResults[0].totalPoints, 3);
+      expect(foulResults[1].totalPoints, -3);
+
+      // Dragon hand does not declare Natural when enableNaturals is false
+      final dragonHand = [
+        for (final r in Rank.values) c(r, Suit.spades),
+      ];
+      final aiArr = PusoyAI.arrangeBest(dragonHand, rules: noBonuses);
+      expect(aiArr.declaredNatural, isNull);
+    });
+
+    testWidgets('PusoyRulesScreen master switch turns off all extra bonuses back to HomeScreen', (tester) async {
+      await tester.pumpWidget(const PusoyArenaApp());
+      await tester.tap(find.text('PUSOY'));
+      await tester.pumpAndSettle();
+      expect(find.text('PUSOY RULES'), findsOneWidget);
+
+      await tester.tap(find.text('PUSOY RULES'));
+      await tester.pumpAndSettle();
+      expect(find.text('EXTRA SCORING BONUSES'), findsOneWidget);
+
+      // 4 switches: Master All Bonuses + Scoop + Naturals + Royalties
+      final switches = find.byType(Switch);
+      expect(switches, findsNWidgets(4));
+
+      // Tap master switch (index 0) to turn ALL bonuses OFF
+      await tester.tap(switches.at(0));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('ACTIVE SCORING: PURE 1 PT / ROW'), findsOneWidget);
+
+      await tester.tap(find.text('APPLY'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bonuses: OFF (Pure 1 pt/row)'), findsOneWidget);
+    });
   });
 }

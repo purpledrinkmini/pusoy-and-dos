@@ -157,7 +157,7 @@ function createWindow() {
 app.setName('Pusoy & Dos');
 app.setAboutPanelOptions({
   applicationName: 'Pusoy & Dos',
-  applicationVersion: '1.3.0',
+  applicationVersion: '1.4.0',
   credits: 'Created by purpledrinkmini',
   copyright: '© 2026 purpledrinkmini',
 });

@@ -1,4 +1,5 @@
 import '../models/card_model.dart';
+import '../models/game_config.dart';
 
 enum PusoyHandCategory {
   highCard(tier: 0, label: 'High Card'),
@@ -91,8 +92,10 @@ class PusoyArrangement {
 
   bool get isFoul => isComplete && declaredNatural == null && !isValidOrder;
 
-  int get royaltyBonus {
-    if (isFoul || !isComplete) return 0;
+  int get royaltyBonus => royaltyBonusFor(const PusoyRules());
+
+  int royaltyBonusFor(PusoyRules rules) {
+    if (!rules.enableRoyalties || isFoul || !isComplete) return 0;
     var bonus = 0;
     final f = frontEval!;
     final m = middleEval!;
@@ -453,8 +456,9 @@ class PusoyEvaluator {
 
 class PusoyScorer {
   static List<PusoyPlayerRoundResult> scoreRound(
-    List<PusoyPlayerSubmission> submissions,
-  ) {
+    List<PusoyPlayerSubmission> submissions, {
+    PusoyRules rules = const PusoyRules(),
+  }) {
     final results = <PusoyPlayerRoundResult>[];
 
     for (var i = 0; i < submissions.length; i++) {
@@ -465,7 +469,7 @@ class PusoyScorer {
       for (var j = 0; j < submissions.length; j++) {
         if (i == j) continue;
         final b = submissions[j];
-        final detail = _comparePair(a, b);
+        final detail = _comparePair(a, b, rules);
         total += detail.totalDelta;
         matchups.add(detail);
       }
@@ -483,12 +487,14 @@ class PusoyScorer {
   static PusoyMatchupDetail _comparePair(
     PusoyPlayerSubmission a,
     PusoyPlayerSubmission b,
+    PusoyRules rules,
   ) {
     final arrA = a.arrangement;
     final arrB = b.arrangement;
 
-    // Natural handling
-    if (arrA.declaredNatural != null || arrB.declaredNatural != null) {
+    // Natural handling (only when Naturals are enabled)
+    if (rules.enableNaturals &&
+        (arrA.declaredNatural != null || arrB.declaredNatural != null)) {
       final ptsA = arrA.declaredNatural?.points ?? 0;
       final ptsB = arrB.declaredNatural?.points ?? 0;
       final delta = ptsA - ptsB;
@@ -520,29 +526,33 @@ class PusoyScorer {
       );
     }
     if (arrA.isFoul) {
-      final roy = -arrB.royaltyBonus;
+      final scoopPenalty = rules.enableScoopBonus ? -3 : 0;
+      final baseFoul = -3 + scoopPenalty;
+      final roy = -arrB.royaltyBonusFor(rules);
       return PusoyMatchupDetail(
         opponentName: b.playerName,
         frontResult: -1,
         middleResult: -1,
         backResult: -1,
-        scoopBonus: -3,
+        scoopBonus: scoopPenalty,
         royaltyDelta: roy,
-        totalDelta: -6 + roy,
-        note: 'You Fouled (-6)',
+        totalDelta: baseFoul + roy,
+        note: 'You Fouled ($baseFoul)',
       );
     }
     if (arrB.isFoul) {
-      final roy = arrA.royaltyBonus;
+      final scoopBonus = rules.enableScoopBonus ? 3 : 0;
+      final baseWin = 3 + scoopBonus;
+      final roy = arrA.royaltyBonusFor(rules);
       return PusoyMatchupDetail(
         opponentName: b.playerName,
         frontResult: 1,
         middleResult: 1,
         backResult: 1,
-        scoopBonus: 3,
+        scoopBonus: scoopBonus,
         royaltyDelta: roy,
-        totalDelta: 6 + roy,
-        note: 'Opponent Fouled (+6)',
+        totalDelta: baseWin + roy,
+        note: 'Opponent Fouled (+$baseWin)',
       );
     }
 
@@ -551,10 +561,12 @@ class PusoyScorer {
     final backCmp = arrA.backEval!.compareTo(arrB.backEval!).sign;
 
     var scoop = 0;
-    if (frontCmp > 0 && midCmp > 0 && backCmp > 0) scoop = 3;
-    if (frontCmp < 0 && midCmp < 0 && backCmp < 0) scoop = -3;
+    if (rules.enableScoopBonus) {
+      if (frontCmp > 0 && midCmp > 0 && backCmp > 0) scoop = 3;
+      if (frontCmp < 0 && midCmp < 0 && backCmp < 0) scoop = -3;
+    }
 
-    final royDelta = arrA.royaltyBonus - arrB.royaltyBonus;
+    final royDelta = arrA.royaltyBonusFor(rules) - arrB.royaltyBonusFor(rules);
     final total = frontCmp + midCmp + backCmp + scoop + royDelta;
 
     String note;
@@ -583,19 +595,24 @@ class PusoyScorer {
 
 class PusoyAI {
   /// Finds a strong, guaranteed non-fouling arrangement of 13 cards.
-  static PusoyArrangement arrangeBest(List<PlayingCard> hand) {
+  static PusoyArrangement arrangeBest(
+    List<PlayingCard> hand, {
+    PusoyRules rules = const PusoyRules(),
+  }) {
     assert(hand.length == 13);
 
-    final natural = PusoyEvaluator.detectNatural(hand);
-    if (natural != null) {
-      final sorted = List<PlayingCard>.from(hand)
-        ..sort((a, b) => a.pusoyPower.compareTo(b.pusoyPower));
-      return PusoyArrangement(
-        front: sorted.sublist(0, 3),
-        middle: sorted.sublist(3, 8),
-        back: sorted.sublist(8, 13),
-        declaredNatural: natural,
-      );
+    if (rules.enableNaturals) {
+      final natural = PusoyEvaluator.detectNatural(hand);
+      if (natural != null) {
+        final sorted = List<PlayingCard>.from(hand)
+          ..sort((a, b) => a.pusoyPower.compareTo(b.pusoyPower));
+        return PusoyArrangement(
+          front: sorted.sublist(0, 3),
+          middle: sorted.sublist(3, 8),
+          back: sorted.sublist(8, 13),
+          declaredNatural: natural,
+        );
+      }
     }
 
     // Generate strong candidate 5-card Back hands from the 13 cards (C(13,5)=1287)
@@ -656,6 +673,7 @@ class PusoyAI {
                   frontEval,
                   midEval,
                   backCand.eval,
+                  enableRoyalties: rules.enableRoyalties,
                 );
                 if (score > bestScore) {
                   bestScore = score;
@@ -687,8 +705,9 @@ class PusoyAI {
   static double _heuristicScore(
     PusoyRowHand front,
     PusoyRowHand mid,
-    PusoyRowHand back,
-  ) {
+    PusoyRowHand back, {
+    required bool enableRoyalties,
+  }) {
     // Weighted poker hand strength encouraging strong front pairs/trips, solid mid, strong back
     double rowValue(PusoyRowHand h, double multiplier) {
       final tierBase = h.category.tier * 18.0;
@@ -700,13 +719,14 @@ class PusoyAI {
         rowValue(mid, 1.15) +
         rowValue(back, 1.0);
 
-    // Royalty incentives
-    if (front.category == PusoyHandCategory.threeOfAKind) score += 25;
-    if (mid.category == PusoyHandCategory.fullHouse) score += 15;
-    if (mid.category == PusoyHandCategory.fourOfAKind) score += 35;
-    if (mid.category == PusoyHandCategory.straightFlush) score += 45;
-    if (back.category == PusoyHandCategory.fourOfAKind) score += 20;
-    if (back.category == PusoyHandCategory.straightFlush) score += 25;
+    if (enableRoyalties) {
+      if (front.category == PusoyHandCategory.threeOfAKind) score += 25;
+      if (mid.category == PusoyHandCategory.fullHouse) score += 15;
+      if (mid.category == PusoyHandCategory.fourOfAKind) score += 35;
+      if (mid.category == PusoyHandCategory.straightFlush) score += 45;
+      if (back.category == PusoyHandCategory.fourOfAKind) score += 20;
+      if (back.category == PusoyHandCategory.straightFlush) score += 25;
+    }
 
     return score;
   }
