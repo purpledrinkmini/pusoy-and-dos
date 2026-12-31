@@ -9,7 +9,7 @@ A high-contrast tabletop card game featuring **Pusoy Dos** and **Pusoy (13-Card 
 ## Download & Install (For Friends)
 
 ### Android (`pusoy_and_dos.apk`) — 1-Click Direct Download
-1. **[Download `pusoy_and_dos.apk` (v1.2.0)](https://github.com/purpledrinkmini/pusoy-and-dos/raw/main/releases/pusoy_and_dos.apk)** directly on your Android phone (or visit the **[Releases page](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**).
+1. **[Download `pusoy_and_dos.apk` (v1.3.0)](https://github.com/purpledrinkmini/pusoy-and-dos/raw/main/releases/pusoy_and_dos.apk)** directly on your Android phone (or visit the **[Releases page](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**).
 2. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 3. Launch **Pusoy & Dos** from your home screen!
 
@@ -27,7 +27,7 @@ A high-contrast tabletop card game featuring **Pusoy Dos** and **Pusoy (13-Card 
 ## Features
 
 - **Two Full Games**
-  - **Pusoy Dos (Big Two)**: Shed all 13 cards first. Default playable hands are **Single, Pair, Two Pair, or 5-Card hands** (Straight < Flush < Full House < Four of a Kind + 1 < Straight Flush).
+  - **Pusoy Dos (Big Two)**: Shed all 13 cards first. Default playable hands are **Single, Pair, Two Pair, or 5-Card hands** (Straight < Flush < Full House < Four of a Kind + 1 < Straight Flush). In 5-card hands, **2s revert to standard poker value** (`A` high, `2` low) and **Flushes rank by highest card descending** (not suit order).
   - **Pusoy (13-Card Chinese Poker)**: Arrange 13 cards into **Front (3)**, **Middle (5)**, and **Back (5)** with live hand ranks, `Back ≥ Middle ≥ Front` foul detection, Auto-Arrange, Natural detection (Dragon, Six Pairs, Three Flushes), pairwise scoring (Scoop +3, Royalties), and configurable **Rounds Before Restart** (1–20 or Endless).
 - **Play Modes**
   - **1P vs CPU**: Play against 1–3 smart AI opponents.
@@ -40,6 +40,7 @@ A high-contrast tabletop card game featuring **Pusoy Dos** and **Pusoy (13-Card 
   - Long-press and drag any card in your hand to reposition it, or toggle **`MOVE`** mode for tap-to-move and `◀` / `▶` nudging.
 - **Pusoy Dos Rules Page**
   - Toggle **3-Card Hands (Three of a Kind)** ON/OFF (default OFF).
+  - Toggle **Two Pair Hands (4 Cards)** ON/OFF (default ON).
   - Toggle **Reverse Suit Order** ON/OFF (default **♠ > ♥ > ♣ > ♦**, reversed **♦ > ♣ > ♥ > ♠**).
   - Toggle **Highlight Low Cards (≤ 3 Cards)** ON/OFF (default ON).
 

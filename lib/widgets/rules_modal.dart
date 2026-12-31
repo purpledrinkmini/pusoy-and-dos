@@ -112,8 +112,9 @@ void showRulesModal(
                     _ruleCard(
                       title: 'Card Rank Order',
                       body:
-                          '2 (Highest) > A > K > Q > J > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3 (Lowest).\n'
-                          'Lowest card is $lowestCard; highest card is $highestCard.\n'
+                          'Single / Pair / 3-Kind / 2-Pair: 2 (Highest) > A > K > Q > J > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3 (Lowest).\n'
+                          'In 5-Card Hands: 2s revert to standard poker value (A highest, 2 lowest).\n'
+                          'Lowest card is $lowestCard; highest single card is $highestCard.\n'
                           'The player holding $lowestCard (or lowest dealt card) leads first and must include it.',
                     ),
                     const SizedBox(height: 10),
@@ -124,14 +125,14 @@ void showRulesModal(
                           '• SINGLE (1 card)\n'
                           '• PAIR (2 cards of same rank)\n'
                           '${pusoyDosRules.allowThreeOfAKind ? '• THREE OF A KIND (3 cards of same rank — ENABLED)\n' : ''}'
-                          '• TWO PAIR (4 cards: two distinct pairs)\n'
-                          '• 5-CARD HANDS (lowest to highest):\n'
-                          '    1. Straight (3-4-5-6-7 … 10-J-Q-K-A, 2-3-4-5-6, A-2-3-4-5)\n'
-                          '    2. Flush (compared by active Suit order, then high card)\n'
+                          '${pusoyDosRules.allowTwoPair ? '• TWO PAIR (4 cards: two distinct pairs — ENABLED)\n' : ''}'
+                          '• 5-CARD HANDS (standard poker ranks, A high / 2 low):\n'
+                          '    1. Straight (A-2-3-4-5 = 5-high, 2-3-4-5-6 = 6-high … 10-J-Q-K-A = A-high)\n'
+                          '    2. Flush (ranked by highest card descending, NOT suit order)\n'
                           '    3. Full House (3 of a kind + pair)\n'
                           '    4. Four of a Kind + 1 kicker\n'
                           '    5. Straight Flush\n\n'
-                          '${pusoyDosRules.allowThreeOfAKind ? 'Toggle 3-Card Hands or Reverse Suit Order anytime in Pusoy Dos Rules.' : 'Note: 3-card hands are currently OFF (toggleable on the Pusoy Dos Rules page).'}',
+                          'Toggle 3-Card Hands, Two Pair, Reverse Suit Order, or ≤3 Card Alerts anytime on the Pusoy Dos Rules page.',
                     ),
                     const SizedBox(height: 10),
                     _ruleCard(

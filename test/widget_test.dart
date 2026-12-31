@@ -140,14 +140,14 @@ void main() {
         c(Rank.six, Suit.diamonds),
         c(Rank.seven, Suit.spades),
       ])!;
-      final flushDiamond = PusoyDosEvaluator.evaluate([
+      final flushDiamondHigh = PusoyDosEvaluator.evaluate([
         c(Rank.three, Suit.diamonds),
         c(Rank.six, Suit.diamonds),
         c(Rank.nine, Suit.diamonds),
         c(Rank.jack, Suit.diamonds),
         c(Rank.two, Suit.diamonds),
       ])!;
-      final flushSpade = PusoyDosEvaluator.evaluate([
+      final flushSpadeLower = PusoyDosEvaluator.evaluate([
         c(Rank.three, Suit.spades),
         c(Rank.four, Suit.spades),
         c(Rank.six, Suit.spades),
@@ -176,10 +176,11 @@ void main() {
         c(Rank.ace, Suit.hearts),
       ])!;
 
-      expect(flushDiamond.beats(straight), isTrue);
-      // Spades Flush beats Diamonds Flush regardless of rank (♠ > ♥ > ♣ > ♦)
-      expect(flushSpade.beats(flushDiamond), isTrue);
-      expect(fullHouse.beats(flushSpade), isTrue);
+      expect(flushSpadeLower.beats(straight), isTrue);
+      // Flushes compare highest card (J♦ > 10♠) regardless of suit order, and 2♦ is lowest card in flush!
+      expect(flushDiamondHigh.beats(flushSpadeLower), isTrue);
+      expect(flushSpadeLower.beats(flushDiamondHigh), isFalse);
+      expect(fullHouse.beats(flushDiamondHigh), isTrue);
       expect(quads.beats(fullHouse), isTrue);
       expect(straightFlush.beats(quads), isTrue);
 
@@ -403,25 +404,28 @@ void main() {
       expect(find.textContaining('PUSOY SHOWDOWN'), findsOneWidget);
     });
 
-    testWidgets('PusoyDosRulesScreen toggles 3-card hands, reverse suit order, and <=3 low card alert', (tester) async {
+    testWidgets('PusoyDosRulesScreen toggles 3-card, 2-pair, reverse suit order, and <=3 alert', (tester) async {
       await tester.pumpWidget(const PusoyArenaApp());
       expect(find.text('PUSOY DOS RULES'), findsOneWidget);
 
       await tester.tap(find.text('PUSOY DOS RULES'));
       await tester.pumpAndSettle();
       expect(find.text('CUSTOM RULE TOGGLES'), findsOneWidget);
-      expect(find.text('Lowest Card: 3♦'), findsOneWidget);
 
-      // 3 toggles: 3-Card Hands (OFF->ON), Reverse Suit Order (OFF->ON), Highlight <=3 Cards (ON->OFF)
+      // 4 toggles: 3-Card (OFF->ON), Two Pair (ON->OFF), Reverse Suit (OFF->ON), <=3 Alert (ON->OFF)
       final switches = find.byType(Switch);
-      expect(switches, findsNWidgets(3));
+      expect(switches, findsNWidgets(4));
       await tester.tap(switches.at(0));
       await tester.pumpAndSettle();
       await tester.tap(switches.at(1));
       await tester.pumpAndSettle();
       await tester.tap(switches.at(2));
       await tester.pumpAndSettle();
+      await tester.tap(switches.at(3));
+      await tester.pumpAndSettle();
 
+      await tester.drag(find.byType(ListView), const Offset(0, -350));
+      await tester.pumpAndSettle();
       expect(find.text('Lowest Card: 3♠'), findsOneWidget);
       expect(find.text('Highest Card: 2♦'), findsOneWidget);
 
@@ -429,6 +433,7 @@ void main() {
       await tester.tap(find.text('APPLY'));
       await tester.pumpAndSettle();
       expect(find.textContaining('3-Card: ON'), findsOneWidget);
+      expect(find.textContaining('2-Pair: OFF'), findsOneWidget);
       expect(find.textContaining('Reversed'), findsOneWidget);
       expect(find.textContaining('≤3 Alert: OFF'), findsOneWidget);
     });
@@ -498,7 +503,7 @@ void main() {
     });
   });
 
-  group('Pusoy Dos Custom Rule Toggles', () {
+  group('Pusoy Dos Custom Rule Toggles & 5-Card Standard Value', () {
     test('3-Card Hands (Three of a Kind) works when allowThreeOfAKind is true', () {
       const rulesOn = PusoyDosRules(allowThreeOfAKind: true);
       final trips7 = [
@@ -536,6 +541,135 @@ void main() {
       );
     });
 
+    test('Two Pair toggle disables 4-card plays when allowTwoPair is false', () {
+      const noTwoPair = PusoyDosRules(allowTwoPair: false);
+      final twoPair = [
+        c(Rank.king, Suit.spades),
+        c(Rank.king, Suit.diamonds),
+        c(Rank.five, Suit.hearts),
+        c(Rank.five, Suit.clubs),
+      ];
+
+      expect(PusoyDosEvaluator.evaluate(twoPair, rules: noTwoPair), isNull);
+      final validation = PusoyDosEvaluator.validateSelection(
+        selected: twoPair,
+        tableHand: null,
+        requiredCard: null,
+        rules: noTwoPair,
+      );
+      expect(validation.isValid, isFalse);
+      expect(validation.message, contains('Two Pair hands disabled'));
+
+      final legal = PusoyDosEvaluator.generateLegalPlays(
+        hand: twoPair,
+        rules: noTwoPair,
+      );
+      expect(
+        legal.any((h) => h.type == PusoyDosHandType.twoPair),
+        isFalse,
+      );
+    });
+
+    test('2s lose power and revert to standard poker value in all 5-card hands', () {
+      // Straights: 10-J-Q-K-A > 3-4-5-6-7 > 2-3-4-5-6 (6-high) > A-2-3-4-5 (5-high)
+      final sWheel = PusoyDosEvaluator.evaluate([
+        c(Rank.ace, Suit.spades),
+        c(Rank.two, Suit.spades),
+        c(Rank.three, Suit.hearts),
+        c(Rank.four, Suit.clubs),
+        c(Rank.five, Suit.diamonds),
+      ])!;
+      final sSixHigh = PusoyDosEvaluator.evaluate([
+        c(Rank.two, Suit.spades),
+        c(Rank.three, Suit.hearts),
+        c(Rank.four, Suit.clubs),
+        c(Rank.five, Suit.diamonds),
+        c(Rank.six, Suit.clubs),
+      ])!;
+      final sSevenHigh = PusoyDosEvaluator.evaluate([
+        c(Rank.three, Suit.diamonds),
+        c(Rank.four, Suit.clubs),
+        c(Rank.five, Suit.hearts),
+        c(Rank.six, Suit.diamonds),
+        c(Rank.seven, Suit.diamonds),
+      ])!;
+      final sBroadway = PusoyDosEvaluator.evaluate([
+        c(Rank.ten, Suit.diamonds),
+        c(Rank.jack, Suit.clubs),
+        c(Rank.queen, Suit.hearts),
+        c(Rank.king, Suit.diamonds),
+        c(Rank.ace, Suit.diamonds),
+      ])!;
+
+      expect(sSixHigh.beats(sWheel), isTrue);
+      expect(sSevenHigh.beats(sSixHigh), isTrue);
+      expect(sBroadway.beats(sSevenHigh), isTrue);
+
+      // Full House: 3-3-3 beats 2-2-2 (2 is lowest in 5-card hands!)
+      final fhTwos = PusoyDosEvaluator.evaluate([
+        c(Rank.two, Suit.spades),
+        c(Rank.two, Suit.hearts),
+        c(Rank.two, Suit.clubs),
+        c(Rank.ace, Suit.spades),
+        c(Rank.ace, Suit.hearts),
+      ])!;
+      final fhThrees = PusoyDosEvaluator.evaluate([
+        c(Rank.three, Suit.spades),
+        c(Rank.three, Suit.hearts),
+        c(Rank.three, Suit.clubs),
+        c(Rank.four, Suit.diamonds),
+        c(Rank.four, Suit.clubs),
+      ])!;
+      expect(fhThrees.beats(fhTwos), isTrue);
+      expect(fhTwos.beats(fhThrees), isFalse);
+
+      // Quads: 3-3-3-3 beats 2-2-2-2 (2 is lowest in 5-card hands!)
+      final quadsTwos = PusoyDosEvaluator.evaluate([
+        c(Rank.two, Suit.spades),
+        c(Rank.two, Suit.hearts),
+        c(Rank.two, Suit.clubs),
+        c(Rank.two, Suit.diamonds),
+        c(Rank.ace, Suit.spades),
+      ])!;
+      final quadsThrees = PusoyDosEvaluator.evaluate([
+        c(Rank.three, Suit.spades),
+        c(Rank.three, Suit.hearts),
+        c(Rank.three, Suit.clubs),
+        c(Rank.three, Suit.diamonds),
+        c(Rank.four, Suit.diamonds),
+      ])!;
+      expect(quadsThrees.beats(quadsTwos), isTrue);
+      expect(quadsTwos.beats(quadsThrees), isFalse);
+
+      // Flushes: compare highest card descending (2 is lowest, A is highest), NOT suit order!
+      final flushAceDiamond = PusoyDosEvaluator.evaluate([
+        c(Rank.ace, Suit.diamonds),
+        c(Rank.nine, Suit.diamonds),
+        c(Rank.seven, Suit.diamonds),
+        c(Rank.four, Suit.diamonds),
+        c(Rank.three, Suit.diamonds),
+      ])!;
+      final flushKingSpadeWithTwo = PusoyDosEvaluator.evaluate([
+        c(Rank.king, Suit.spades),
+        c(Rank.queen, Suit.spades),
+        c(Rank.ten, Suit.spades),
+        c(Rank.eight, Suit.spades),
+        c(Rank.two, Suit.spades),
+      ])!;
+      expect(flushAceDiamond.beats(flushKingSpadeWithTwo), isTrue);
+      expect(flushKingSpadeWithTwo.beats(flushAceDiamond), isFalse);
+
+      // Exact 5-rank tie in Flush breaks by suit order
+      final flushAceSpade = PusoyDosEvaluator.evaluate([
+        c(Rank.ace, Suit.spades),
+        c(Rank.nine, Suit.spades),
+        c(Rank.seven, Suit.spades),
+        c(Rank.four, Suit.spades),
+        c(Rank.three, Suit.spades),
+      ])!;
+      expect(flushAceSpade.beats(flushAceDiamond), isTrue);
+    });
+
     test('Reverse Suit Order flips suits to Diamonds > Clubs > Hearts > Spades', () {
       const rev = PusoyDosRules(reverseSuitOrder: true);
       expect(rev.suitsHighestToLowest, [
@@ -566,7 +700,7 @@ void main() {
       )!;
       expect(pDia.beats(pClub), isTrue);
 
-      // Diamonds Flush beats Spades Flush when reversed
+      // Exact 5-rank Flush tie breaks by reversed suit order (♦ > ♠)
       final flushD = PusoyDosEvaluator.evaluate([
         c(Rank.three, Suit.diamonds),
         c(Rank.five, Suit.diamonds),
@@ -575,11 +709,11 @@ void main() {
         c(Rank.jack, Suit.diamonds),
       ], rules: rev)!;
       final flushS = PusoyDosEvaluator.evaluate([
-        c(Rank.four, Suit.spades),
-        c(Rank.six, Suit.spades),
-        c(Rank.eight, Suit.spades),
-        c(Rank.ten, Suit.spades),
-        c(Rank.two, Suit.spades),
+        c(Rank.three, Suit.spades),
+        c(Rank.five, Suit.spades),
+        c(Rank.seven, Suit.spades),
+        c(Rank.nine, Suit.spades),
+        c(Rank.jack, Suit.spades),
       ], rules: rev)!;
       expect(flushD.beats(flushS), isTrue);
     });

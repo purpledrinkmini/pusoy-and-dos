@@ -33,12 +33,16 @@ enum PlayMode {
 class PusoyDosRules {
   const PusoyDosRules({
     this.allowThreeOfAKind = false,
+    this.allowTwoPair = true,
     this.reverseSuitOrder = false,
     this.highlightLowCards = true,
   });
 
-  /// When true, 3-card Three of a Kind (Trips) is playable alongside Single, Pair, Two Pair, and 5-Card hands.
+  /// When true, 3-card Three of a Kind (Trips) is playable.
   final bool allowThreeOfAKind;
+
+  /// When true, 4-card Two Pair (two distinct pairs) is playable.
+  final bool allowTwoPair;
 
   /// When false (default): Spades (♠) > Hearts (♥) > Clubs (♣) > Diamonds (♦).
   /// When true (reversed): Diamonds (♦) > Clubs (♣) > Hearts (♥) > Spades (♠).
@@ -76,17 +80,32 @@ class PusoyDosRules {
     return a.rank.pusoyDosValue.compareTo(b.rank.pusoyDosValue);
   }
 
-  String get playableHandsSummary => allowThreeOfAKind
-      ? 'Single, Pair, 3-of-a-Kind, 2-Pair, or 5-Card'
-      : 'Single, Pair, 2-Pair, or 5-Card';
+  String get playableHandsSummary {
+    final parts = <String>['Single', 'Pair'];
+    if (allowThreeOfAKind) parts.add('3-of-a-Kind');
+    if (allowTwoPair) parts.add('2-Pair');
+    parts.add('5-Card');
+    if (parts.length == 2) return parts.join(' or ');
+    return '${parts.sublist(0, parts.length - 1).join(', ')}, or ${parts.last}';
+  }
+
+  String get playableHandsBullet {
+    final parts = <String>['Single', 'Pair'];
+    if (allowThreeOfAKind) parts.add('3-Kind');
+    if (allowTwoPair) parts.add('2-Pair');
+    parts.add('5-Card');
+    return parts.join(' • ');
+  }
 
   PusoyDosRules copyWith({
     bool? allowThreeOfAKind,
+    bool? allowTwoPair,
     bool? reverseSuitOrder,
     bool? highlightLowCards,
   }) {
     return PusoyDosRules(
       allowThreeOfAKind: allowThreeOfAKind ?? this.allowThreeOfAKind,
+      allowTwoPair: allowTwoPair ?? this.allowTwoPair,
       reverseSuitOrder: reverseSuitOrder ?? this.reverseSuitOrder,
       highlightLowCards: highlightLowCards ?? this.highlightLowCards,
     );
@@ -97,12 +116,17 @@ class PusoyDosRules {
       identical(this, other) ||
       other is PusoyDosRules &&
           allowThreeOfAKind == other.allowThreeOfAKind &&
+          allowTwoPair == other.allowTwoPair &&
           reverseSuitOrder == other.reverseSuitOrder &&
           highlightLowCards == other.highlightLowCards;
 
   @override
-  int get hashCode =>
-      Object.hash(allowThreeOfAKind, reverseSuitOrder, highlightLowCards);
+  int get hashCode => Object.hash(
+        allowThreeOfAKind,
+        allowTwoPair,
+        reverseSuitOrder,
+        highlightLowCards,
+      );
 }
 
 class PlayerConfig {

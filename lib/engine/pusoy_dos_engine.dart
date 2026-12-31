@@ -2,7 +2,7 @@ import '../models/card_model.dart';
 import '../models/game_config.dart';
 
 /// Playable hand types in Pusoy Dos.
-/// Three of a Kind (3-card) is enabled only when [PusoyDosRules.allowThreeOfAKind] is true.
+/// Three of a Kind (3-card) and Two Pair (4-card) are controlled by [PusoyDosRules].
 enum PusoyDosHandType {
   single(cardCount: 1, displayName: 'SINGLE'),
   pair(cardCount: 2, displayName: 'PAIR'),
@@ -76,7 +76,10 @@ class SelectionValidation {
 
 class PusoyDosEvaluator {
   /// Evaluates whether [cards] forms a legal Pusoy Dos hand under [rules].
-  /// Supports Single (1), Pair (2), optional Three of a Kind (3), Two Pair (4), and 5-Card Hand (5).
+  /// - Single (1), Pair (2), optional Three of a Kind (3), optional Two Pair (4):
+  ///   use Pusoy Dos rank order (2 > A > K > ... > 3).
+  /// - 5-Card Hands (5): 2s revert to standard poker value (A > K > ... > 3 > 2),
+  ///   and Flushes rank by highest card descending (not suit order).
   static PusoyDosHand? evaluate(
     List<PlayingCard> cards, {
     PusoyDosRules rules = const PusoyDosRules(),
@@ -95,6 +98,7 @@ class PusoyDosEvaluator {
         if (!rules.allowThreeOfAKind) return null;
         return _evaluateThreeOfAKind(cards, rules);
       case 4:
+        if (!rules.allowTwoPair) return null;
         return _evaluateTwoPair(cards, rules);
       case 5:
         return _evaluateFiveCard(cards, rules);
@@ -129,9 +133,16 @@ class PusoyDosEvaluator {
     }
 
     if (selected.length == 3 && !rules.allowThreeOfAKind) {
-      return const SelectionValidation(
+      return SelectionValidation(
         isValid: false,
-        message: '3-card hands disabled in Rules (Single, Pair, 2-Pair, or 5-Card only)',
+        message: '3-card hands disabled in Rules (${rules.playableHandsSummary} only)',
+      );
+    }
+
+    if (selected.length == 4 && !rules.allowTwoPair) {
+      return SelectionValidation(
+        isValid: false,
+        message: 'Two Pair hands disabled in Rules (${rules.playableHandsSummary} only)',
       );
     }
 
@@ -299,6 +310,8 @@ class PusoyDosEvaluator {
     );
   }
 
+  /// Evaluates 5-card hands using standard poker rank order (A > K > ... > 3 > 2),
+  /// where 2s lose their Pusoy Dos bonus power, and Flushes compare highest card first.
   static PusoyDosHand? _evaluateFiveCard(
     List<PlayingCard> cards,
     PusoyDosRules rules,
@@ -309,31 +322,31 @@ class PusoyDosEvaluator {
     }
 
     final isFlush = cards.every((c) => c.suit == cards.first.suit);
-    final isStraight = _isPusoyDosStraight(cards);
+    final straightHigh = _standardStraightHigh(cards);
+    final isStraight = straightHigh != null;
 
-    // 1. Straight Flush (Tier 4)
+    // 1. Straight Flush (Tier 4) — standard poker straight order (10-J-Q-K-A top, A-2-3-4-5 lowest)
     if (isStraight && isFlush) {
       final sorted = _sortStraightDisplay(cards);
-      final byPusoy = List<PlayingCard>.from(cards)
-        ..sort((a, b) => rules.cardPower(b).compareTo(rules.cardPower(a)));
-      final top = byPusoy[0];
-      final second = byPusoy[1];
+      final topCard = sorted.last;
+      final isRoyal = straightHigh == Rank.ace.pusoyValue;
       return PusoyDosHand(
         type: PusoyDosHandType.fiveCard,
         fiveCardCategory: FiveCardCategory.straightFlush,
         cards: sorted,
         comparisonKey: [
           FiveCardCategory.straightFlush.tier,
-          top.rank.pusoyDosValue,
-          second.rank.pusoyDosValue,
-          rules.suitStrength(top.suit),
+          straightHigh,
+          rules.suitStrength(topCard.suit),
         ],
         title: 'STRAIGHT FLUSH',
-        subtitle: '${top.suit.name} ${sorted.first.rank.label}–${sorted.last.rank.label}',
+        subtitle: isRoyal
+            ? 'Royal Flush (${topCard.suit.symbol})'
+            : '${topCard.suit.name} ${sorted.first.rank.label}–${sorted.last.rank.label}',
       );
     }
 
-    // 2. Four of a Kind + 1 kicker (Tier 3)
+    // 2. Four of a Kind + 1 kicker (Tier 3) — standard poker rank (A high, 2 low)
     if (grouped.length == 2) {
       final entries = grouped.entries.toList()
         ..sort((a, b) => b.value.length.compareTo(a.value.length));
@@ -349,14 +362,14 @@ class PusoyDosEvaluator {
           cards: [...quadCards, kicker],
           comparisonKey: [
             FiveCardCategory.fourOfAKind.tier,
-            quadRank.pusoyDosValue,
+            quadRank.pusoyValue,
           ],
           title: 'FOUR OF A KIND',
           subtitle: 'Quad ${quadRank.pluralLabel} + ${kicker.shortLabel}',
         );
       }
 
-      // 3. Full House (Tier 2)
+      // 3. Full House (Tier 2) — standard poker rank (A high, 2 low)
       if (entries[0].value.length == 3 && entries[1].value.length == 2) {
         final tripRank = entries[0].key;
         final pairRank = entries[1].key;
@@ -372,8 +385,8 @@ class PusoyDosEvaluator {
           cards: [...tripCards, ...pairCards],
           comparisonKey: [
             FiveCardCategory.fullHouse.tier,
-            tripRank.pusoyDosValue,
-            pairRank.pusoyDosValue,
+            tripRank.pusoyValue,
+            pairRank.pusoyValue,
           ],
           title: 'FULL HOUSE',
           subtitle: '${tripRank.pluralLabel} full of ${pairRank.pluralLabel}',
@@ -381,76 +394,78 @@ class PusoyDosEvaluator {
       }
     }
 
-    // 4. Flush (Tier 1) — Active Suit ranking primary, then ranks desc
+    // 4. Flush (Tier 1) — highest card rank first (standard poker: A high, 2 low),
+    //    then remaining cards descending; suit order only breaks an exact 5-rank tie!
     if (isFlush) {
       final sorted = List<PlayingCard>.from(cards)
-        ..sort((a, b) => b.rank.pusoyDosValue.compareTo(a.rank.pusoyDosValue));
+        ..sort((a, b) => b.rank.pusoyValue.compareTo(a.rank.pusoyValue));
       return PusoyDosHand(
         type: PusoyDosHandType.fiveCard,
         fiveCardCategory: FiveCardCategory.flush,
         cards: sorted,
         comparisonKey: [
           FiveCardCategory.flush.tier,
+          ...sorted.map((c) => c.rank.pusoyValue),
           rules.suitStrength(sorted.first.suit),
-          ...sorted.map((c) => c.rank.pusoyDosValue),
         ],
         title: 'FLUSH',
         subtitle:
-            '${sorted.first.suit.name} ${sorted.first.suit.symbol} (${sorted.first.shortLabel} high)',
+            '${sorted.first.shortLabel} high (${sorted.first.suit.name} ${sorted.first.suit.symbol})',
       );
     }
 
-    // 5. Straight (Tier 0)
+    // 5. Straight (Tier 0) — standard poker straight order (10-J-Q-K-A top, 2-3-4-5-6 is 6-high, A-2-3-4-5 is 5-high)
     if (isStraight) {
       final sorted = _sortStraightDisplay(cards);
-      final byPusoy = List<PlayingCard>.from(cards)
-        ..sort((a, b) => rules.cardPower(b).compareTo(rules.cardPower(a)));
-      final top = byPusoy[0];
-      final second = byPusoy[1];
+      final topCard = sorted.last;
       return PusoyDosHand(
         type: PusoyDosHandType.fiveCard,
         fiveCardCategory: FiveCardCategory.straight,
         cards: sorted,
         comparisonKey: [
           FiveCardCategory.straight.tier,
-          top.rank.pusoyDosValue,
-          second.rank.pusoyDosValue,
-          rules.suitStrength(top.suit),
+          straightHigh,
+          rules.suitStrength(topCard.suit),
         ],
         title: 'STRAIGHT',
         subtitle:
-            '${sorted.first.rank.label}–${sorted.last.rank.label} (${top.shortLabel} high)',
+            '${sorted.first.rank.label}–${sorted.last.rank.label} (${topCard.shortLabel} high)',
       );
     }
 
     return null;
   }
 
-  static bool _isPusoyDosStraight(List<PlayingCard> cards) {
-    if (cards.length != 5) return false;
+  /// Returns the standard poker high rank `pusoyValue` of a 5-card straight, or null if not a straight.
+  /// - A-2-3-4-5 -> 5-high (`Rank.five.pusoyValue` = 3)
+  /// - 2-3-4-5-6 -> 6-high (`Rank.six.pusoyValue` = 4)
+  /// - ...
+  /// - 10-J-Q-K-A -> A-high (`Rank.ace.pusoyValue` = 12)
+  static int? _standardStraightHigh(List<PlayingCard> cards) {
+    if (cards.length != 5) return null;
     final pokerVals = cards.map((c) => c.rank.pusoyValue).toSet();
-    if (pokerVals.length != 5) return false;
+    if (pokerVals.length != 5) return null;
 
     final sorted = pokerVals.toList()..sort();
     // Standard consecutive run: 2-3-4-5-6 (0..4) up to 10-J-Q-K-A (8..12)
-    if (sorted[4] - sorted[0] == 4) return true;
+    if (sorted[4] - sorted[0] == 4) return sorted[4];
 
-    // Wheel straight: A-2-3-4-5 -> poker values {0, 1, 2, 3, 12}
+    // Wheel straight: A-2-3-4-5 -> poker values {0, 1, 2, 3, 12} -> 5-high
     if (sorted[0] == 0 &&
         sorted[1] == 1 &&
         sorted[2] == 2 &&
         sorted[3] == 3 &&
         sorted[4] == 12) {
-      return true;
+      return Rank.five.pusoyValue;
     }
 
-    return false;
+    return null;
   }
 
   static List<PlayingCard> _sortStraightDisplay(List<PlayingCard> cards) {
     final sorted = List<PlayingCard>.from(cards)
       ..sort((a, b) => a.rank.pusoyValue.compareTo(b.rank.pusoyValue));
-    // Display A-2-3-4-5 starting with A
+    // Display A-2-3-4-5 starting with A so sorted.last is the 5 (high card of wheel)
     if (sorted.first.rank == Rank.two && sorted.last.rank == Rank.ace) {
       final ace = sorted.removeLast();
       sorted.insert(0, ace);
@@ -519,7 +534,8 @@ class PusoyDosEvaluator {
       }
     }
 
-    if (targetType == null || targetType == PusoyDosHandType.twoPair) {
+    if (rules.allowTwoPair &&
+        (targetType == null || targetType == PusoyDosHandType.twoPair)) {
       final byRank = _groupByRank(hand);
       final pairsByRank = <List<List<PlayingCard>>>[];
       for (final group in byRank.values) {
@@ -637,14 +653,16 @@ class PusoyDosAI {
         return nonTwo.isNotEmpty ? nonTwo.first : fiveCards.first;
       }
 
-      final twoPairs = legal
-          .where((h) => h.type == PusoyDosHandType.twoPair)
-          .toList();
-      if (twoPairs.isNotEmpty) {
-        final nonTwo = twoPairs
-            .where((h) => !h.cards.any((c) => c.rank == Rank.two))
+      if (rules.allowTwoPair) {
+        final twoPairs = legal
+            .where((h) => h.type == PusoyDosHandType.twoPair)
             .toList();
-        if (nonTwo.isNotEmpty) return nonTwo.first;
+        if (twoPairs.isNotEmpty) {
+          final nonTwo = twoPairs
+              .where((h) => !h.cards.any((c) => c.rank == Rank.two))
+              .toList();
+          if (nonTwo.isNotEmpty) return nonTwo.first;
+        }
       }
 
       if (rules.allowThreeOfAKind) {

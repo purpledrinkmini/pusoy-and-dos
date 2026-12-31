@@ -107,13 +107,32 @@ class _PusoyDosRulesScreenState extends State<PusoyDosRulesScreen> {
                     accent: AppColors.green,
                     title: '3-Card Hands (Three of a Kind)',
                     subtitle: _rules.allowThreeOfAKind
-                        ? 'ENABLED — Triples (e.g. 7♠ 7♥ 7♣) are playable alongside Single, Pair, 2-Pair & 5-Card.'
-                        : 'DISABLED — Playable hands are strictly Single, Pair, Two Pair, or 5-Card only.',
+                        ? 'ENABLED — Triples (e.g. 7♠ 7♥ 7♣) are playable.'
+                        : 'DISABLED — 3-card hands are not playable.',
                     value: _rules.allowThreeOfAKind,
                     onChanged: (v) {
                       HapticFeedback.selectionClick();
                       setState(() {
                         _rules = _rules.copyWith(allowThreeOfAKind: v);
+                      });
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // Toggle 2: Two Pair Playability (4 Cards)
+                  _buildToggleCard(
+                    icon: Icons.filter_4_rounded,
+                    accent: AppColors.gold,
+                    title: 'Two Pair Hands (4 Cards)',
+                    subtitle: _rules.allowTwoPair
+                        ? 'ENABLED — Two distinct pairs (e.g. K♠ K♦ + 5♥ 5♣) are playable.'
+                        : 'DISABLED — 4-card Two Pair hands are not playable.',
+                    value: _rules.allowTwoPair,
+                    onChanged: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _rules = _rules.copyWith(allowTwoPair: v);
                       });
                     },
                   ),
@@ -341,7 +360,10 @@ class _PusoyDosRulesScreenState extends State<PusoyDosRulesScreen> {
                         '3-OF-A-KIND (3)',
                         enabled: _rules.allowThreeOfAKind,
                       ),
-                      _handPill('TWO PAIR (4)', enabled: true),
+                      _handPill(
+                        'TWO PAIR (4)',
+                        enabled: _rules.allowTwoPair,
+                      ),
                       _handPill('5-CARD HANDS (5)', enabled: true),
                     ],
                   ),
@@ -369,10 +391,11 @@ class _PusoyDosRulesScreenState extends State<PusoyDosRulesScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '• Card Rank Order: 2 (High) > A > K > Q > J > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3 (Low).\n'
+                          '• Single / Pair / 3-Kind / 2-Pair Rank: 2 (High) > A > K > Q > J > 10 > 9 > 8 > 7 > 6 > 5 > 4 > 3 (Low).\n'
+                          '• 5-Card Hands Rank: 2s revert to standard poker value (A high, 2 low) — e.g. 10–A is the top straight, A–5 is 5-high, and 2–6 is 6-high.\n'
+                          '• Flush Comparison: Ranked by highest card descending (A high, 2 low), NOT suit order (suit only breaks an exact 5-rank tie).\n'
                           '• Opening Play: Holder of ${lowest.shortLabel} (or lowest dealt card) leads first and must include it.\n'
-                          '• 5-Card Hierarchy: Straight < Flush (active Suit order primary) < Full House < Four of a Kind (+1) < Straight Flush.\n'
-                          '• Moving Cards in Hand: Long-press & drag any card to reorder your hand, or tap the MOVE button to tap-move cards.',
+                          '• Moving Cards in Hand: Long-press & drag any card to reorder your hand, or tap MOVE.',
                           style: const TextStyle(
                             color: AppColors.textSecondary,
                             fontSize: 13,

@@ -273,9 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         accent: AppColors.gold,
                         badge: 'BIG TWO',
                         title: 'PUSOY DOS',
-                        subtitle: _pusoyDosRules.allowThreeOfAKind
-                            ? 'Single • Pair • 3-Kind • 2-Pair • 5-Card'
-                            : 'Single • Pair • 2-Pair • 5-Card',
+                        subtitle: _pusoyDosRules.playableHandsBullet,
                         onTap: () {
                           HapticFeedback.selectionClick();
                           setState(() => _gameType = GameType.pusoyDos);
@@ -315,6 +313,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: (_pusoyDosRules.allowThreeOfAKind ||
+                                  !_pusoyDosRules.allowTwoPair ||
                                   _pusoyDosRules.reverseSuitOrder)
                               ? AppColors.cyan
                               : AppColors.gold,
@@ -351,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '3-Card: ${_pusoyDosRules.allowThreeOfAKind ? 'ON' : 'OFF'} • Suits: ${_pusoyDosRules.reverseSuitOrder ? 'Reversed' : 'Default'} • ≤3 Alert: ${_pusoyDosRules.highlightLowCards ? 'ON' : 'OFF'}',
+                                  '3-Card: ${_pusoyDosRules.allowThreeOfAKind ? 'ON' : 'OFF'} • 2-Pair: ${_pusoyDosRules.allowTwoPair ? 'ON' : 'OFF'} • Suits: ${_pusoyDosRules.reverseSuitOrder ? 'Reversed' : 'Default'} • ≤3 Alert: ${_pusoyDosRules.highlightLowCards ? 'ON' : 'OFF'}',
                                   style: const TextStyle(
                                     color: AppColors.textSecondary,
                                     fontSize: 11.5,
