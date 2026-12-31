@@ -8,15 +8,13 @@ A high-contrast tabletop card game featuring **Pusoy Dos** and **Pusoy (13-Card 
 
 ## Download & Install (For Friends)
 
-Grab the latest builds from the **[Releases page](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**:
-
-### Android (`pusoy_and_dos.apk`)
-1. Open the **[Latest Release](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)** on your Android phone and download **`pusoy_and_dos.apk`**.
-2. Tap the downloaded file and allow **Install unknown apps** if prompted.
+### Android (`pusoy_and_dos.apk`) — 1-Click Direct Download
+1. **[Download `pusoy_and_dos.apk` (v1.2.0)](https://github.com/purpledrinkmini/pusoy-and-dos/raw/main/releases/pusoy_and_dos.apk)** directly on your Android phone (or visit the **[Releases page](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**).
+2. Tap the downloaded APK and allow **Install unknown apps** if prompted.
 3. Launch **Pusoy & Dos** from your home screen!
 
-### MacBook — Apple Silicon M1 / M2 / M3 / M4 (`Pusoy_and_Dos_Mac_AppleSilicon.zip`)
-1. Download and unzip **`Pusoy_and_Dos_Mac_AppleSilicon.zip`** from the **[Latest Release](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**.
+### MacBook — Apple Silicon M1 / M2 / M3 / M4
+1. Download and unzip **`Pusoy_and_Dos_Mac_AppleSilicon.zip`** (from the **[Releases page](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)** or build locally from `macos_wrapper/`).
 2. Drag **`Pusoy & Dos.app`** into your **Applications** folder.
 3. **One-time first launch step** (since this app is not notarized through the Mac App Store, macOS may block it or say it is damaged until ad-hoc signed locally). Open **Terminal** and run:
    ```bash
