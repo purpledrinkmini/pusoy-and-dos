@@ -1,0 +1,64 @@
+# Pusoy & Dos
+
+**Created by [purpledrinkmini](https://github.com/purpledrinkmini)**
+
+A high-contrast tabletop card game featuring **Pusoy Dos** and **Pusoy (13-Card Chinese Poker)** with **Pass & Play (up to 4 players)** and **1P vs CPU**, built with Flutter for **Android** and **macOS (Apple Silicon)**.
+
+---
+
+## Download & Install (For Friends)
+
+Grab the latest builds from the **[Releases page](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**:
+
+### Android (`pusoy_and_dos.apk`)
+1. Open the **[Latest Release](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)** on your Android phone and download **`pusoy_and_dos.apk`**.
+2. Tap the downloaded file and allow **Install unknown apps** if prompted.
+3. Launch **Pusoy & Dos** from your home screen!
+
+### MacBook — Apple Silicon M1 / M2 / M3 / M4 (`Pusoy_and_Dos_Mac_AppleSilicon.zip`)
+1. Download and unzip **`Pusoy_and_Dos_Mac_AppleSilicon.zip`** from the **[Latest Release](https://github.com/purpledrinkmini/pusoy-and-dos/releases/latest)**.
+2. Drag **`Pusoy & Dos.app`** into your **Applications** folder.
+3. **One-time first launch step** (since this app is not notarized through the Mac App Store, macOS may block it or say it is damaged until ad-hoc signed locally). Open **Terminal** and run:
+   ```bash
+   xattr -cr "/Applications/Pusoy & Dos.app" && codesign --force --deep --sign - "/Applications/Pusoy & Dos.app"
+   ```
+4. Double-click **Pusoy & Dos** from Applications — runs 100% offline!
+
+---
+
+## Features
+
+- **Two Full Games**
+  - **Pusoy Dos (Big Two)**: Shed all 13 cards first. Default playable hands are **Single, Pair, Two Pair, or 5-Card hands** (Straight < Flush < Full House < Four of a Kind + 1 < Straight Flush).
+  - **Pusoy (13-Card Chinese Poker)**: Arrange 13 cards into **Front (3)**, **Middle (5)**, and **Back (5)** with live hand ranks, `Back ≥ Middle ≥ Front` foul detection, Auto-Arrange, Natural detection (Dragon, Six Pairs, Three Flushes), pairwise scoring (Scoop +3, Royalties), and configurable **Rounds Before Restart** (1–20 or Endless).
+- **Play Modes**
+  - **1P vs CPU**: Play against 1–3 smart AI opponents.
+  - **Pass & Play (2–4 Players)**: Local multiplayer on one device with editable player names, optional Human/CPU seat mix, and a full-screen privacy hand-off shield between turns.
+- **High-Contrast Visual UI**
+  - Obsidian dark felt surface, crisp white bold-bordered cards, instant **4-Color (`4C`) / Classic 2-Color (`2C`)** suit toggle.
+  - Oversized **LAST HAND THROWN** centerpiece arena + **Recent Plays** feed in Pusoy Dos.
+  - Large remaining card counts shown prominently above each player/CPU label.
+- **Manual Hand Reordering**
+  - Long-press and drag any card in your hand to reposition it, or toggle **`MOVE`** mode for tap-to-move and `◀` / `▶` nudging.
+- **Pusoy Dos Rules Page**
+  - Toggle **3-Card Hands (Three of a Kind)** ON/OFF (default OFF).
+  - Toggle **Reverse Suit Order** ON/OFF (default **♠ > ♥ > ♣ > ♦**, reversed **♦ > ♣ > ♥ > ♠**).
+  - Toggle **Highlight Low Cards (≤ 3 Cards)** ON/OFF (default ON).
+
+---
+
+## Build From Source
+
+Requires [Flutter](https://flutter.dev/) (`3.x` / Dart `3.x`).
+
+```bash
+# Run static analysis and all 20 unit/widget tests
+flutter analyze
+flutter test
+
+# Build Android release APK
+flutter build apk --release
+
+# Build offline web bundle (used by macos_wrapper/)
+flutter build web --release --no-web-resources-cdn
+```

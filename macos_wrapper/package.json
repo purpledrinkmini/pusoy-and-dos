@@ -1,0 +1,9 @@
+{
+  "name": "pusoy-and-dos",
+  "productName": "Pusoy & Dos",
+  "version": "1.2.0",
+  "author": "purpledrinkmini",
+  "description": "High-Contrast Pusoy & Pusoy Dos Card Arena by purpledrinkmini",
+  "main": "main.js",
+  "private": true
+}
